@@ -52,8 +52,13 @@ class SettingController extends Controller
                     $path = $files[$i]->store('settings/certs', 'public');
                 }
                 else {
-                    // Keep existing path if available
-                    $path = $keepPaths[$i] ?? ($existing[$i]['file'] ?? null);
+                    // Keep existing path only if it is a valid path inside settings/certs/
+                    $candidate = $keepPaths[$i] ?? ($existing[$i]['file'] ?? null);
+                    if (is_string($candidate) && str_starts_with($candidate, 'settings/certs/') && !str_contains($candidate, '..')) {
+                        $path = $candidate;
+                    } else {
+                        $path = $existing[$i]['file'] ?? null;
+                    }
                 }
 
                 $certs[] = ['name' => trim($name), 'file' => $path];
@@ -66,12 +71,21 @@ class SettingController extends Controller
         // Process all other regular settings (skip cert_other_* arrays)
         $skip = ['_token', 'group', 'cert_other_name', 'cert_other_file', 'cert_other_existing'];
         
+        // Protected prefixes managed exclusively by Super Admin controllers (SecurityGuard & Backup)
+        $isProtectedKey = static function (string $key): bool {
+            return str_starts_with($key, 'yspg_') || str_starts_with($key, 'backup_');
+        };
+
         // Handle specific file deletions
         foreach ($request->all() as $reqKey => $reqValue) {
             if (str_starts_with($reqKey, 'delete_') && $reqValue == '1') {
-                $settingKey = str_replace('delete_', '', $reqKey);
+                $settingKey = substr($reqKey, strlen('delete_'));
+                if (!preg_match('/^[a-z0-9_]+$/i', $settingKey) || $isProtectedKey($settingKey)) {
+                    $skip[] = $reqKey;
+                    continue;
+                }
                 $oldPath = Setting::get($settingKey);
-                if ($oldPath && Storage::disk('public')->exists($oldPath)) {
+                if (is_string($oldPath) && str_starts_with($oldPath, 'settings/') && !str_contains($oldPath, '..') && Storage::disk('public')->exists($oldPath)) {
                     Storage::disk('public')->delete($oldPath);
                 }
                 Setting::set($settingKey, null);
@@ -81,7 +95,7 @@ class SettingController extends Controller
         }
 
         foreach ($request->except($skip) as $key => $value) {
-            if (!preg_match('/^[a-z0-9_]+$/i', (string) $key)) {
+            if (!preg_match('/^[a-z0-9_]+$/i', (string) $key) || $isProtectedKey((string) $key)) {
                 continue;
             }
             if ($request->hasFile($key)) {
