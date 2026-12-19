@@ -19,8 +19,11 @@ class UserController extends Controller
     {
         $users = User::query()
             ->when($request->search, function ($query, $search) {
-            $query->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%");
+            $escaped = str_replace(['%', '_'], ['\%', '\_'], $search);
+            $query->where(function ($sub) use ($escaped) {
+                $sub->where('name', 'like', "%{$escaped}%")
+                    ->orWhere('email', 'like', "%{$escaped}%");
+            });
         })
             ->when($request->status !== null, function ($query) use ($request) {
             $query->where('status', $request->status);
@@ -115,7 +118,11 @@ class UserController extends Controller
         $user->update($data);
 
         if (class_exists(Role::class)) {
-            $user->syncRoles($request->roles ?? []);
+            $roles = $request->roles ?? [];
+            if ($user->id === auth()->id() && $user->hasRole('Super Admin') && !in_array('Super Admin', $roles, true)) {
+                return back()->with('error', 'Anda tidak dapat mencabut role Super Admin dari akun Anda sendiri.');
+            }
+            $user->syncRoles($roles);
         }
 
         return redirect()->route('admin.users.index')
