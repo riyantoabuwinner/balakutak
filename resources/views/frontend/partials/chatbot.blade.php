@@ -28,17 +28,17 @@
 </div>
 
 <script>
-const chatFAQ = {
-    'pendaftaran': `{!! __('menu.chatbot_res_reg', ['url' => route('contact.index'), 'phone' => \App\Models\Setting::get('contact_phone', '-')]) !!}`,
-    'kurikulum': `{!! __('menu.chatbot_res_cur', ['url' => route('academic')]) !!}`,
-    'dosen': `{!! __('menu.chatbot_res_lec', ['url' => route('lecturers.index')]) !!}`,
-    'kontak': `{!! __('menu.chatbot_res_con', ['email' => \App\Models\Setting::get('contact_email', '-'), 'phone' => \App\Models\Setting::get('contact_phone', '-')]) !!}`,
-    'alamat': `{!! __('menu.chatbot_res_adr', ['address' => \App\Models\Setting::get('contact_address', '-')]) !!}`,
-    'agenda': `{!! __('menu.chatbot_res_age', ['url' => route('events.index')]) !!}`,
-    'berita': `{!! __('menu.chatbot_res_new', ['url' => route('posts.index')]) !!}`,
-    'galeri': `{!! __('menu.chatbot_res_gal', ['url' => route('gallery.index')]) !!}`,
-    'default': `{!! __('menu.chatbot_res_def', ['url' => route('contact.index')]) !!}`
-};
+const chatFAQ = @json([
+    'pendaftaran' => __('menu.chatbot_res_reg', ['url' => e(route('contact.index')), 'phone' => e(\App\Models\Setting::get('contact_phone', '-'))]),
+    'kurikulum' => __('menu.chatbot_res_cur', ['url' => e(route('academic'))]),
+    'dosen' => __('menu.chatbot_res_lec', ['url' => e(route('lecturers.index'))]),
+    'kontak' => __('menu.chatbot_res_con', ['email' => e(\App\Models\Setting::get('contact_email', '-')), 'phone' => e(\App\Models\Setting::get('contact_phone', '-'))]),
+    'alamat' => __('menu.chatbot_res_adr', ['address' => e(\App\Models\Setting::get('contact_address', '-'))]),
+    'agenda' => __('menu.chatbot_res_age', ['url' => e(route('events.index'))]),
+    'berita' => __('menu.chatbot_res_new', ['url' => e(route('posts.index'))]),
+    'galeri' => __('menu.chatbot_res_gal', ['url' => e(route('gallery.index'))]),
+    'default' => __('menu.chatbot_res_def', ['url' => e(route('contact.index'))]),
+]);
 
 function sendChat() {
     const input = document.getElementById('chatInput');
@@ -46,8 +46,11 @@ function sendChat() {
     const text = input.value.trim();
     if (!text) return;
 
-    // User bubble
-    messages.innerHTML += `<div class="chat-bubble user">${text}</div>`;
+    // User bubble (textContent prevents HTML/DOM XSS)
+    const userBubble = document.createElement('div');
+    userBubble.className = 'chat-bubble user';
+    userBubble.textContent = text;
+    messages.appendChild(userBubble);
     input.value = '';
 
     // Find answer
@@ -57,7 +60,10 @@ function sendChat() {
         for (const [key, response] of Object.entries(chatFAQ)) {
             if (lower.includes(key)) { answer = response; break; }
         }
-        messages.innerHTML += `<div class="chat-bubble bot">${answer}</div>`;
+        const botBubble = document.createElement('div');
+        botBubble.className = 'chat-bubble bot';
+        botBubble.innerHTML = answer;
+        messages.appendChild(botBubble);
         messages.scrollTop = messages.scrollHeight;
     }, 600);
 

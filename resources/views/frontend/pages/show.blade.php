@@ -63,7 +63,7 @@
 
 @push('styles')
 <style>
-    {!! str_ireplace('</style', '', $builderCss ?? '') !!}
+    {!! \App\Helpers\HtmlHelper::sanitizeCss($builderCss ?? '') !!}
     .leading-relaxed { line-height: 1.8; }
     .page-content { font-size: 1.15rem; }
     .page-content p { margin-bottom: 1.5rem; }

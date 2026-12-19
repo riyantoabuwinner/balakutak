@@ -31,11 +31,7 @@ class HtmlHelper
         $htmlProcessed = preg_replace_callback(
             '/<style\b[^>]*>(.*?)<\/style>/si',
             function ($matches) use (&$preservedStyles, &$counter) {
-                $css = $matches[1];
-                // Strip dangerous CSS expressions or javascript urls
-                $css = preg_replace('/expression\s*\(/i', '/*blocked*/(', $css);
-                $css = preg_replace('/javascript\s*:/i', '/*blocked*/:', $css);
-                $css = str_ireplace('</style', '', $css);
+                $css = self::sanitizeCss($matches[1]);
                 $placeholder = "<!--PRESERVED_STYLE_{$counter}-->";
                 $preservedStyles[$placeholder] = '<style>' . $css . '</style>';
                 $counter++;
@@ -119,6 +115,25 @@ class HtmlHelper
         }
 
         return $output;
+    }
+
+    /**
+     * Sanitize CSS meant to be embedded inside a <style> tag.
+     * Removes dangerous CSS expressions/URIs and strips '<' to prevent
+     * breaking out of the <style> element (including nested </style patterns).
+     */
+    public static function sanitizeCss(?string $css): string
+    {
+        if (empty($css)) {
+            return '';
+        }
+
+        $css = preg_replace('/expression\s*\(/i', '/*blocked*/(', $css);
+        $css = preg_replace('/(javascript|vbscript)\s*:/i', '/*blocked*/:', $css);
+        // Strip '<' so no closing </style> or HTML tag can ever be formed
+        $css = str_replace('<', '', $css);
+
+        return $css;
     }
 
     private static function isTrustedEmbedUrl(?string $url): bool
