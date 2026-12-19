@@ -140,16 +140,16 @@ class PageController extends Controller
     {
         $request->validate([
             'html' => 'required|string',
-            'css' => 'required|string',
-            'components' => 'required|string',
-            'styles' => 'required|string',
+            'css' => 'nullable|string',
+            'components' => 'required|json',
+            'styles' => 'required|json',
         ]);
 
         $page->content = $request->html;
         $page->builder_data = json_encode([
             'components' => $request->components,
             'styles' => $request->styles,
-            'css' => $request->css,
+            'css' => \App\Helpers\HtmlHelper::sanitizeCss($request->css ?? ''),
         ]);
         $page->save();
 

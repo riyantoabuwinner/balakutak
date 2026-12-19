@@ -869,12 +869,16 @@
         });
 
         // Load Content
-        @php $data = json_decode($page->builder_data, true); @endphp
-        @if($data)
-            editor.setComponents({!! $data['components'] !!});
-            editor.setStyle({!! $data['styles'] !!});
+        @php
+            $data = json_decode($page->builder_data, true);
+            $builderComponents = is_array($data) && isset($data['components']) ? json_decode($data['components'], true) : null;
+            $builderStyles = is_array($data) && isset($data['styles']) ? json_decode($data['styles'], true) : null;
+        @endphp
+        @if($builderComponents !== null || $builderStyles !== null)
+            editor.setComponents(@json($builderComponents ?? []));
+            editor.setStyle(@json($builderStyles ?? []));
         @else
-            editor.setComponents(`{!! $page->content !!}`);
+            editor.setComponents(@json($page->content ?? ''));
         @endif
 
         // Save Function
