@@ -27,18 +27,22 @@
     </div>
 </div>
 
+@php
+    $chatFAQ = [
+        'pendaftaran' => __('menu.chatbot_res_reg', ['url' => e(route('contact.index')), 'phone' => e(\App\Models\Setting::get('contact_phone', '-'))]),
+        'kurikulum' => __('menu.chatbot_res_cur', ['url' => e(route('academic'))]),
+        'dosen' => __('menu.chatbot_res_lec', ['url' => e(route('lecturers.index'))]),
+        'kontak' => __('menu.chatbot_res_con', ['email' => e(\App\Models\Setting::get('contact_email', '-')), 'phone' => e(\App\Models\Setting::get('contact_phone', '-'))]),
+        'alamat' => __('menu.chatbot_res_adr', ['address' => e(\App\Models\Setting::get('contact_address', '-'))]),
+        'agenda' => __('menu.chatbot_res_age', ['url' => e(route('events.index'))]),
+        'berita' => __('menu.chatbot_res_new', ['url' => e(route('posts.index'))]),
+        'galeri' => __('menu.chatbot_res_gal', ['url' => e(route('gallery.index'))]),
+        'default' => __('menu.chatbot_res_def', ['url' => e(route('contact.index'))]),
+    ];
+@endphp
+
 <script>
-const chatFAQ = @json([
-    'pendaftaran' => __('menu.chatbot_res_reg', ['url' => e(route('contact.index')), 'phone' => e(\App\Models\Setting::get('contact_phone', '-'))]),
-    'kurikulum' => __('menu.chatbot_res_cur', ['url' => e(route('academic'))]),
-    'dosen' => __('menu.chatbot_res_lec', ['url' => e(route('lecturers.index'))]),
-    'kontak' => __('menu.chatbot_res_con', ['email' => e(\App\Models\Setting::get('contact_email', '-')), 'phone' => e(\App\Models\Setting::get('contact_phone', '-'))]),
-    'alamat' => __('menu.chatbot_res_adr', ['address' => e(\App\Models\Setting::get('contact_address', '-'))]),
-    'agenda' => __('menu.chatbot_res_age', ['url' => e(route('events.index'))]),
-    'berita' => __('menu.chatbot_res_new', ['url' => e(route('posts.index'))]),
-    'galeri' => __('menu.chatbot_res_gal', ['url' => e(route('gallery.index'))]),
-    'default' => __('menu.chatbot_res_def', ['url' => e(route('contact.index'))]),
-]);
+const chatFAQ = @json($chatFAQ);
 
 function sendChat() {
     const input = document.getElementById('chatInput');
