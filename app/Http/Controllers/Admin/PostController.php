@@ -422,6 +422,7 @@ class PostController extends Controller
     {
         try {
             $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+            $maxBytes = 5 * 1024 * 1024; // 5 MB max image download
 
             if (str_starts_with($url, 'data:image/')) {
                 $parts = explode(";base64,", $url, 2);
@@ -432,7 +433,7 @@ class PostController extends Controller
                         return null;
                     }
                     $imageBytes = base64_decode($parts[1], true);
-                    if ($imageBytes === false || @getimagesizefromstring($imageBytes) === false) {
+                    if ($imageBytes === false || strlen($imageBytes) > $maxBytes || @getimagesizefromstring($imageBytes) === false) {
                         return null;
                     }
                     $path = 'gallery/imported-' . Str::random(20) . '.' . $ext;
@@ -440,19 +441,47 @@ class PostController extends Controller
                     return $path;
                 }
             } else {
-                // SSRF protection: allow only public http/https URLs
+                // SSRF protection: allow only public http/https URLs (IPv4 + IPv6, no redirects)
                 $parsed = parse_url($url);
                 $scheme = strtolower($parsed['scheme'] ?? '');
-                $host = $parsed['host'] ?? '';
+                $host = trim((string) ($parsed['host'] ?? ''), '[]');
                 if (!in_array($scheme, ['http', 'https'], true) || empty($host)) {
                     return null;
                 }
-                $ip = gethostbyname($host);
-                if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+
+                $ips = [];
+                if (filter_var($host, FILTER_VALIDATE_IP)) {
+                    $ips[] = $host;
+                } else {
+                    $records = @dns_get_record($host, DNS_A | DNS_AAAA) ?: [];
+                    foreach ($records as $record) {
+                        if (!empty($record['ip'])) {
+                            $ips[] = $record['ip'];
+                        } elseif (!empty($record['ipv6'])) {
+                            $ips[] = $record['ipv6'];
+                        }
+                    }
+                }
+
+                if (empty($ips)) {
                     return null;
                 }
 
-                $response = \Illuminate\Support\Facades\Http::timeout(15)->get($url);
+                foreach ($ips as $ip) {
+                    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                        return null;
+                    }
+                }
+
+                $response = \Illuminate\Support\Facades\Http::withoutRedirecting()
+                    ->timeout(10)
+                    ->get($url);
+
+                $contentLength = (int) $response->header('Content-Length');
+                if ($contentLength > $maxBytes) {
+                    return null;
+                }
+
                 $contentType = strtolower((string) $response->header('Content-Type'));
                 $mimeMap = [
                     'image/jpeg' => 'jpg',
@@ -470,7 +499,7 @@ class PostController extends Controller
                 }
                 if ($response->successful() && $matchedExt !== null) {
                     $body = $response->body();
-                    if (@getimagesizefromstring($body) === false) {
+                    if (strlen($body) > $maxBytes || @getimagesizefromstring($body) === false) {
                         return null;
                     }
                     $path = 'gallery/imported-' . Str::random(20) . '.' . $matchedExt;
