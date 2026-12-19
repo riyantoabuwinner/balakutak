@@ -67,6 +67,7 @@ class UserController extends Controller
         }
 
         $user = User::create($data);
+        $user->markEmailAsVerified();
 
         if ($request->has('roles') && class_exists(Role::class)) {
             $user->assignRole($request->roles);
