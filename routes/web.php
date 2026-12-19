@@ -42,91 +42,99 @@ use App\Http\Controllers\Admin\FaqController;
 /* |-------------------------------------------------------------------------- | Admin Panel Routes (Protected) |-------------------------------------------------------------------------- */
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', \App\Http\Middleware\AdminLocale::class])->group(function () {
 
+    $resourceWithPerms = function (string $uri, string $controller, string $module, array $options = []) {
+        Route::resource($uri, $controller, array_merge($options, ['only' => ['index']]))->middleware("permission:view {$module}");
+        Route::resource($uri, $controller, array_merge($options, ['only' => ['create', 'store']]))->middleware("permission:create {$module}");
+        Route::resource($uri, $controller, array_merge($options, ['only' => ['show']]))->middleware("permission:view {$module}");
+        Route::resource($uri, $controller, array_merge($options, ['only' => ['edit', 'update']]))->middleware("permission:edit {$module}");
+        Route::resource($uri, $controller, array_merge($options, ['only' => ['destroy']]))->middleware("permission:delete {$module}");
+    };
+
     Route::get('/', [DashboardController::class , 'index'])->middleware('permission:view dashboard')->name('dashboard');
     Route::get('/stats', [DashboardController::class , 'stats'])->middleware('permission:view dashboard')->name('stats');
 
     // Posts / Articles
-    Route::middleware(['permission:view posts'])->group(function () {
+    Route::middleware(['permission:view posts'])->group(function () use ($resourceWithPerms) {
         Route::post('posts/import', [PostController::class , 'import'])->middleware('role:Super Admin|Admin Prodi')->name('posts.import');
         Route::delete('posts/mass-destroy', [PostController::class , 'massDestroy'])->middleware('permission:delete posts')->name('posts.mass-destroy');
-        Route::resource('posts', PostController::class);
+        $resourceWithPerms('posts', PostController::class, 'posts');
         Route::patch('posts/{post}/toggle-status', [PostController::class , 'toggleStatus'])->middleware('permission:publish posts')->name('posts.toggle-status');
     });
 
     // Pages & FAQs
-    Route::middleware(['permission:view pages'])->group(function () {
+    Route::middleware(['permission:view pages'])->group(function () use ($resourceWithPerms) {
         Route::get('builder-pages', [PageController::class , 'builderIndex'])->name('pages.builder-index');
         Route::get('pages/{page}/builder', [PageController::class , 'builder'])->middleware('permission:edit pages')->name('pages.builder');
         Route::post('pages/{page}/builder', [PageController::class , 'saveBuilder'])->middleware('permission:edit pages')->name('pages.save-builder');
-        Route::resource('pages', PageController::class);
-        Route::resource('faqs', FaqController::class);
+        $resourceWithPerms('pages', PageController::class, 'pages');
+        $resourceWithPerms('faqs', FaqController::class, 'pages');
     });
 
     // Categories & Tags
-    Route::resource('categories', CategoryController::class)->middleware('permission:view categories');
-    Route::resource('tags', TagController::class)->middleware('permission:view tags');
+    $resourceWithPerms('categories', CategoryController::class, 'categories');
+    $resourceWithPerms('tags', TagController::class, 'tags');
 
     // Announcements
-    Route::resource('announcements', AnnouncementController::class)->middleware('permission:view announcements');
+    $resourceWithPerms('announcements', AnnouncementController::class, 'announcements');
 
     // Events & Agenda, Academic Calendar, Academic Services, Research Services
-    Route::middleware(['permission:view events'])->group(function () {
-        Route::resource('events', EventController::class);
-        Route::resource('academic-calendars', AcademicCalendarController::class);
-        Route::resource('academic-services', AcademicServiceController::class);
-        Route::post('research-services/import', [ResearchServiceController::class , 'import'])->name('research-services.import');
+    Route::middleware(['permission:view events'])->group(function () use ($resourceWithPerms) {
+        $resourceWithPerms('events', EventController::class, 'events');
+        $resourceWithPerms('academic-calendars', AcademicCalendarController::class, 'events');
+        $resourceWithPerms('academic-services', AcademicServiceController::class, 'events');
+        Route::post('research-services/import', [ResearchServiceController::class , 'import'])->middleware('permission:create events')->name('research-services.import');
         Route::get('research-services/template', [ResearchServiceController::class , 'downloadTemplate'])->name('research-services.template');
         Route::get('research-services/export', [ResearchServiceController::class , 'export'])->name('research-services.export');
-        Route::resource('research-services', ResearchServiceController::class);
+        $resourceWithPerms('research-services', ResearchServiceController::class, 'events');
     });
 
     // Lecturers
-    Route::middleware(['permission:view lecturers'])->group(function () {
-        Route::post('lecturers/import', [LecturerController::class , 'import'])->name('lecturers.import');
+    Route::middleware(['permission:view lecturers'])->group(function () use ($resourceWithPerms) {
+        Route::post('lecturers/import', [LecturerController::class , 'import'])->middleware('permission:create lecturers')->name('lecturers.import');
         Route::get('lecturers/template', [LecturerController::class , 'downloadTemplate'])->name('lecturers.template');
         Route::get('lecturers/export', [LecturerController::class , 'export'])->name('lecturers.export');
-        Route::resource('lecturers', LecturerController::class);
+        $resourceWithPerms('lecturers', LecturerController::class, 'lecturers');
     });
 
     // Curriculum
-    Route::middleware(['permission:view curriculum'])->group(function () {
-        Route::post('curriculums/import', [CurriculumController::class , 'import'])->name('curriculums.import');
+    Route::middleware(['permission:view curriculum'])->group(function () use ($resourceWithPerms) {
+        Route::post('curriculums/import', [CurriculumController::class , 'import'])->middleware('permission:create curriculum')->name('curriculums.import');
         Route::get('curriculums/template', [CurriculumController::class , 'downloadTemplate'])->name('curriculums.template');
         Route::get('curriculums/export', [CurriculumController::class , 'export'])->name('curriculums.export');
-        Route::resource('curriculums', CurriculumController::class);
+        $resourceWithPerms('curriculums', CurriculumController::class, 'curriculum');
     });
 
     // Documents
-    Route::middleware(['permission:view documents'])->group(function () {
-        Route::resource('documents', DocumentController::class);
+    Route::middleware(['permission:view documents'])->group(function () use ($resourceWithPerms) {
+        $resourceWithPerms('documents', DocumentController::class, 'documents');
         Route::get('documents/{document}/download', [DocumentController::class , 'download'])->name('documents.download');
     });
 
     // Gallery
-    Route::middleware(['permission:view gallery'])->group(function () {
+    Route::middleware(['permission:view gallery'])->group(function () use ($resourceWithPerms) {
         Route::delete('gallery/mass-destroy', [GalleryController::class , 'massDestroy'])->middleware('permission:delete gallery')->name('gallery.mass-destroy');
-        Route::resource('gallery', GalleryController::class);
+        $resourceWithPerms('gallery', GalleryController::class, 'gallery');
     });
 
     // Sliders / Banners & Partners
-    Route::middleware(['permission:view sliders'])->group(function () {
-        Route::resource('sliders', SliderController::class);
-        Route::patch('sliders/reorder', [SliderController::class , 'reorder'])->name('sliders.reorder');
-        Route::patch('sliders/{slider}/toggle-status', [SliderController::class, 'toggleStatus'])->name('sliders.toggleStatus');
-        Route::patch('partners/{partner}/toggle-status', [PartnerController::class , 'toggleStatus'])->name('partners.toggle-status');
-        Route::resource('partners', PartnerController::class);
+    Route::middleware(['permission:view sliders'])->group(function () use ($resourceWithPerms) {
+        Route::patch('sliders/reorder', [SliderController::class , 'reorder'])->middleware('permission:edit sliders')->name('sliders.reorder');
+        Route::patch('sliders/{slider}/toggle-status', [SliderController::class , 'toggleStatus'])->middleware('permission:edit sliders')->name('sliders.toggleStatus');
+        $resourceWithPerms('sliders', SliderController::class, 'sliders');
+        Route::patch('partners/{partner}/toggle-status', [PartnerController::class , 'toggleStatus'])->middleware('permission:edit sliders')->name('partners.toggle-status');
+        $resourceWithPerms('partners', PartnerController::class, 'sliders');
     });
 
     // Testimonials
-    Route::middleware(['permission:view testimonials'])->group(function () {
-        Route::resource('testimonials', TestimonialController::class);
-        Route::patch('testimonials/{testimonial}/toggle-status', [TestimonialController::class , 'toggleStatus'])->name('testimonials.toggle-status');
+    Route::middleware(['permission:view testimonials'])->group(function () use ($resourceWithPerms) {
+        $resourceWithPerms('testimonials', TestimonialController::class, 'testimonials');
+        Route::patch('testimonials/{testimonial}/toggle-status', [TestimonialController::class , 'toggleStatus'])->middleware('permission:approve testimonials')->name('testimonials.toggle-status');
     });
 
     // Menu Builder
-    Route::middleware(['permission:view menus'])->group(function () {
-        Route::resource('menus', MenuController::class);
-        Route::post('menus/{menu}/items', [MenuController::class , 'saveItems'])->name('menus.save-items');
+    Route::middleware(['permission:view menus'])->group(function () use ($resourceWithPerms) {
+        $resourceWithPerms('menus', MenuController::class, 'menus');
+        Route::post('menus/{menu}/items', [MenuController::class , 'saveItems'])->middleware('permission:edit menus')->name('menus.save-items');
     });
 
     // Media Library
@@ -136,18 +144,22 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', \App\Htt
         Route::get('media/picker', [MediaController::class, 'picker'])->name('media.picker');
         Route::get('media/json/{id}', [MediaController::class, 'json'])->name('media.json');
         Route::get('media/json-by-path', [MediaController::class, 'jsonByPath'])->name('media.json-by-path');
-        Route::resource('media', MediaController::class)->parameters([
-            'media' => 'media'
-        ]);
         Route::get('media/folders', [MediaController::class, 'folder'])->name('media.folder');
+        Route::delete('media/{media}', [MediaController::class, 'destroy'])->middleware('permission:delete media')->name('media.destroy');
     });
 
     // Settings, Infographics & Sponsors
     Route::middleware(['permission:view settings'])->group(function () {
-        Route::resource('infographics', InfographicController::class);
-        Route::post('infographics/{infographic}/activate', [InfographicController::class , 'activate'])->name('infographics.activate');
-        Route::patch('sponsors/{sponsor}/toggle-status', [SponsorController::class , 'toggleStatus'])->name('sponsors.toggle-status');
-        Route::resource('sponsors', SponsorController::class);
+        Route::resource('infographics', InfographicController::class)->only(['index']);
+        Route::resource('infographics', InfographicController::class)->only(['create', 'store'])->middleware('permission:edit settings');
+        Route::resource('infographics', InfographicController::class)->only(['show']);
+        Route::resource('infographics', InfographicController::class)->only(['edit', 'update', 'destroy'])->middleware('permission:edit settings');
+        Route::post('infographics/{infographic}/activate', [InfographicController::class , 'activate'])->middleware('permission:edit settings')->name('infographics.activate');
+        Route::patch('sponsors/{sponsor}/toggle-status', [SponsorController::class , 'toggleStatus'])->middleware('permission:edit settings')->name('sponsors.toggle-status');
+        Route::resource('sponsors', SponsorController::class)->only(['index']);
+        Route::resource('sponsors', SponsorController::class)->only(['create', 'store'])->middleware('permission:edit settings');
+        Route::resource('sponsors', SponsorController::class)->only(['show']);
+        Route::resource('sponsors', SponsorController::class)->only(['edit', 'update', 'destroy'])->middleware('permission:edit settings');
         Route::get('settings', [SettingController::class , 'index'])->name('settings.index');
         Route::post('settings', [SettingController::class , 'update'])->middleware('permission:edit settings')->name('settings.update');
         Route::get('settings/{group}', [SettingController::class , 'group'])->name('settings.group');
