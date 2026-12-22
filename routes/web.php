@@ -40,7 +40,7 @@ use App\Http\Controllers\Admin\SponsorController;
 use App\Http\Controllers\Admin\FaqController;
 
 /* |-------------------------------------------------------------------------- | Admin Panel Routes (Protected) |-------------------------------------------------------------------------- */
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', \App\Http\Middleware\AdminLocale::class])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', \App\Http\Middleware\AdminLocale::class])->group(function () {
 
     $resourceWithPerms = function (string $uri, string $controller, string $module, array $options = []) {
         Route::resource($uri, $controller, array_merge($options, ['only' => ['index']]))->middleware("permission:view {$module}");
